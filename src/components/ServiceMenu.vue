@@ -1,6 +1,9 @@
 <script setup>
+import { computed } from 'vue'
 import { Button } from './ui/button'
-import { services, addOns, menuRate } from '../take-two.js'
+import { services as defaultServices, addOns, menuRate } from '../take-two.js'
+const props = defineProps({ servicesList: { type: Array, default: () => [] } })
+const displayedServices = computed(() => props.servicesList?.length ? props.servicesList : defaultServices)
 defineEmits(['choose'])
 </script>
 
@@ -8,7 +11,7 @@ defineEmits(['choose'])
   <section class="tt-container tt-menu" aria-labelledby="menu-title">
     <div class="tt-section-heading"><div><span class="tt-eyebrow">The Take Two menu</span><h2 id="menu-title">Good care. Clear starting points.</h2><p>Listed store rates in Philippine pesos. Staff confirm your final quote after assessment.</p></div></div>
     <div class="tt-menu-grid">
-      <article v-for="service in services" :key="service.id" class="tt-menu-group">
+      <article v-for="service in displayedServices" :key="service.id" class="tt-menu-group">
         <h3>{{ service.name }}</h3>
         <ul><li v-for="option in service.options" :key="option.id"><span>{{ option.name }}<strong>{{ menuRate(option) }}</strong></span><Button variant="ghost" size="sm" :aria-label="`Book ${option.name}`" @click="$emit('choose', service.id, option.id)">Book <span aria-hidden="true">↗</span></Button></li></ul>
       </article>

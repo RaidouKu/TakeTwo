@@ -6,6 +6,7 @@ tmp/
 *.log
 api/.env
 api/vendor/
+api/storage/take-two/
 public/models/uploads/
 public/images/uploads/
 .superpowers/

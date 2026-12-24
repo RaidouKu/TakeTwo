@@ -2,7 +2,213 @@
 require_once __DIR__.'/../config.php';
 require_once __DIR__.'/../db.php';
 require_once __DIR__.'/../helpers.php';
+require_once __DIR__.'/state.php';
 date_default_timezone_set('Asia/Manila');
+
+function careStorageRoot(): string {
+    $configured = function_exists('configValue') ? (string)(configValue('TAKETWO_STORAGE', '') ?: '') : '';
+    $root = $configured !== '' ? rtrim($configured, "/\\") : dirname(__DIR__) . '/storage/take-two';
+    if (!is_dir($root)) @mkdir($root, 0750, true);
+    return $root;
+}
+
+function careSaveImageUpload(array $file, string $bucket, int $maxBytes = 5242880): array {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        throw new InvalidArgumentException('Image upload failed or was missing.');
+    }
+    $tmp = $file['tmp_name'] ?? '';
+    $size = (int)($file['size'] ?? 0);
+    if ($size <= 0 || $size > $maxBytes || !is_uploaded_file($tmp)) {
+        // Allow CLI synthetic fixtures via move/copy only when tmp exists in CLI.
+        if (!(PHP_SAPI === 'cli' && is_file($tmp) && $size > 0 && $size <= $maxBytes)) {
+            throw new InvalidArgumentException('Image must be JPEG, PNG, or WebP and 5 MB or smaller.');
+        }
+    }
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = (string)$finfo->file($tmp);
+    $extMap = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    if (!isset($extMap[$mime]) || @getimagesize($tmp) === false) {
+        throw new InvalidArgumentException('Only valid JPEG, PNG, or WebP images are accepted.');
+    }
+    $dir = careStorageRoot() . '/' . preg_replace('/[^a-z0-9_-]/i', '', $bucket);
+    if (!is_dir($dir)) @mkdir($dir, 0750, true);
+    $name = bin2hex(random_bytes(16)) . '.' . $extMap[$mime];
+    $dest = $dir . '/' . $name;
+    $moved = is_uploaded_file($tmp) ? move_uploaded_file($tmp, $dest) : copy($tmp, $dest);
+    if (!$moved) throw new RuntimeException('Could not store uploaded image.');
+    return ['path' => $bucket . '/' . $name, 'mime' => $mime];
+}
+
+function careStreamPrivateFile(string $relPath, string $mime): void {
+    $safe = str_replace('\\', '/', ltrim($relPath, '/\\'));
+    if ($safe === '' || str_contains($safe, '..')) jsonError('File not found.', 404);
+    $full = careStorageRoot() . '/' . $safe;
+    if (!is_file($full)) jsonError('File not found.', 404);
+    header('Content-Type: ' . $mime);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=300');
+    header('Content-Length: ' . filesize($full));
+    readfile($full);
+    exit;
+}
+
+function careSettings(PDO $db): array {
+    $row = $db->query('SELECT * FROM take_two_settings WHERE id=1')->fetch();
+    if (!$row) {
+        return [
+            'shopName' => 'Take Two',
+            'tagline' => 'Shoe care & restoration',
+            'address' => 'Dasmariñas, Cavite',
+            'phone' => '0917-555-0192',
+            'email' => 'hello@taketwo.local',
+            'hoursLabel' => 'Mon–Sun, 10:00 AM–7:00 PM',
+            'maxCapacityPerSlot' => 2,
+            'closedDates' => [],
+            'slotWindows' => ttDefaultSlotWindows(),
+            'paymentChannels' => ttDefaultPaymentChannels(),
+        ];
+    }
+    return [
+        'shopName' => $row['shop_name'],
+        'tagline' => $row['tagline'],
+        'address' => $row['address'],
+        'phone' => $row['phone'],
+        'email' => $row['email'],
+        'hoursLabel' => $row['hours_label'],
+        'maxCapacityPerSlot' => max(1, (int)$row['max_capacity_per_slot']),
+        'closedDates' => json_decode($row['closed_dates_json'], true) ?: [],
+        'slotWindows' => json_decode($row['slot_windows_json'], true) ?: ttDefaultSlotWindows(),
+        'paymentChannels' => json_decode($row['payment_channels_json'], true) ?: ttDefaultPaymentChannels(),
+    ];
+}
+
+function careComputeSlots(PDO $db, string $dateISO): array {
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $dateISO)) throw new InvalidArgumentException('Choose a valid date (YYYY-MM-DD).');
+    $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $dateISO);
+    if (!$dt || $dt->format('Y-m-d') !== $dateISO) throw new InvalidArgumentException('Choose a valid calendar date.');
+    $settings = careSettings($db);
+    $maxCap = max(1, (int)$settings['maxCapacityPerSlot']);
+    $closed = in_array($dateISO, $settings['closedDates'], true);
+    $today = date('Y-m-d');
+    $nowHour = (int)date('G');
+    $isPastDay = $dateISO < $today;
+    $isToday = $dateISO === $today;
+
+    $stmt = $db->prepare('SELECT slot_id, COUNT(*) AS used FROM service_slot_locks WHERE slot_date=? GROUP BY slot_id');
+    $stmt->execute([$dateISO]);
+    $counts = [];
+    foreach ($stmt->fetchAll() as $r) $counts[$r['slot_id']] = (int)$r['used'];
+
+    $slots = [];
+    foreach ($settings['slotWindows'] as $win) {
+        $sid = $win['id'];
+        $used = $counts[$sid] ?? 0;
+        $remaining = max(0, $maxCap - $used);
+        $isPast = $isPastDay || ($isToday && (int)($win['endHour'] ?? 24) <= $nowHour);
+        $isFull = $used >= $maxCap;
+        $slots[] = [
+            'slotId' => $sid,
+            'lockKey' => $dateISO . '_' . $sid,
+            'label' => $win['label'],
+            'startHour' => (int)$win['startHour'],
+            'endHour' => (int)$win['endHour'],
+            'isExpress' => !empty($win['isExpress']),
+            'capacity' => $maxCap,
+            'used' => $used,
+            'remaining' => $remaining,
+            'isFull' => $isFull,
+            'isPast' => $isPast,
+            'isClosed' => $closed,
+            'available' => !$isFull && !$isPast && !$closed,
+        ];
+    }
+    return $slots;
+}
+
+function careFindSlot(array $slots, string $slotId, bool $allowFull = false): array {
+    foreach ($slots as $slot) {
+        if ($slot['slotId'] !== $slotId) continue;
+        if ($slot['isClosed']) throw new InvalidArgumentException('The workshop is closed on the selected date.');
+        if ($slot['isPast']) throw new InvalidArgumentException('That time slot has already passed. Pick an upcoming window.');
+        if (!$allowFull && $slot['isFull']) throw new InvalidArgumentException('This time slot is full. Please choose another window.');
+        return $slot;
+    }
+    throw new InvalidArgumentException('Selected time slot is invalid.');
+}
+
+function careServiceMetaMap(PDO $db): array {
+    $map = [];
+    try {
+        foreach ($db->query('SELECT * FROM take_two_services_meta')->fetchAll() as $r) {
+            $map[$r['service_id']] = [
+                'requiresIntake' => (bool)$r['requires_intake'],
+                'requires3dPreview' => (bool)$r['requires_3d_preview'],
+                'allowedZones' => $r['allowed_zones_json'] ? json_decode($r['allowed_zones_json'], true) : null,
+                'isActive' => (bool)$r['is_active'],
+            ];
+        }
+    } catch (Throwable $e) {}
+    return $map;
+}
+
+function careServicesFromDb(PDO $db, bool $includeInactive = false): array {
+    try {
+        $sql = $includeInactive
+            ? 'SELECT * FROM take_two_services WHERE deleted_at IS NULL ORDER BY sort_order, created_at'
+            : 'SELECT * FROM take_two_services WHERE is_active=1 AND deleted_at IS NULL ORDER BY sort_order, created_at';
+        $rows = $db->query($sql)->fetchAll();
+        if ($rows) {
+            return array_map(fn($r) => [
+                'id' => $r['id'],
+                'name' => $r['name'],
+                'description' => $r['description'],
+                'detail' => $r['detail'],
+                'icon' => $r['icon'] ?: 'clean',
+                'options' => json_decode($r['options_json'], true) ?: [],
+                'requiresIntake' => (bool)$r['requires_intake'],
+                'requires3dPreview' => (bool)$r['requires_3d_preview'],
+                'isActive' => (bool)$r['is_active'],
+                'sortOrder' => (int)$r['sort_order'],
+            ], $rows);
+        }
+    } catch (Throwable $e) {}
+    // Fallback to static menu JSON when DB table is empty or not migrated yet.
+    return array_map(fn($s) => array_merge($s, [
+        'requiresIntake' => $s['id'] === 'recolor',
+        'requires3dPreview' => $s['id'] === 'recolor',
+        'isActive' => true,
+    ]), careServices());
+}
+
+function careServiceFromDb(PDO $db, string $id): ?array {
+    if ($id === 'deep-cleaning') $id = 'cleaning';
+    foreach (careServicesFromDb($db, true) as $s) {
+        if ($s['id'] === $id) return $s;
+    }
+    return careService($id);
+}
+
+function careBookingFull(array $row): array {
+    $base = careBooking($row);
+    $base['serviceOptionId'] = $row['service_option_id'] ?? null;
+    $base['fulfillmentType'] = $row['fulfillment_type'] ?? 'dropoff';
+    $base['slotId'] = $row['slot_id'] ?? null;
+    $base['slotLocked'] = !empty($row['slot_locked']);
+    $base['silhouetteId'] = $row['silhouette_id'] ?? null;
+    $base['hasPreviewSnapshot'] = !empty($row['preview_snapshot_path']);
+    $base['intakeStatus'] = $row['intake_status'] ?? null;
+    $base['intakeRevision'] = (int)($row['intake_revision'] ?? 0);
+    $base['intakeNotes'] = $row['intake_notes'] ?? '';
+    $base['reviewNotes'] = $row['review_notes'] ?? '';
+    $base['receiptNo'] = $row['receipt_no'] ?? null;
+    $base['totalPhp'] = isset($row['total_php']) && $row['total_php'] !== null ? (float)$row['total_php'] : null;
+    $base['history'] = !empty($row['history_json']) ? (json_decode($row['history_json'], true) ?: []) : [];
+    return $base;
+}
+
+function careCareRunJsonOk(array $body, string $key, int $max, int $min = 0): string {
+    return careText($body, $key, $max, $min);
+}
 
 function careServices(): array {
     return json_decode(file_get_contents(__DIR__.'/../../public/take-two-services.json'), true, 512, JSON_THROW_ON_ERROR);

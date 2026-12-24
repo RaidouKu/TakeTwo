@@ -4,7 +4,7 @@ requireMethod('POST');
 careRun(function(){
     $body=getJsonBody();$kind=careText($body,'kind',20,1);
     if(!in_array($kind,['service','workload'],true))throw new InvalidArgumentException('Unknown guidance request.');
-    if($kind==='workload')requireAdmin();
+    if($kind==='workload')requireStaffOrOwner();
     $counts=$_SESSION['care_advice']??[];$counts=array_filter($counts,fn($t)=>$t>time()-3600);
     if(count($counts)>=10)jsonError('Guidance limit reached. Try again in an hour.',429);
     $counts[]=time();$_SESSION['care_advice']=$counts;

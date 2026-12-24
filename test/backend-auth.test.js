@@ -72,7 +72,7 @@ test('login.php enforces POST, prepared statements, bcrypt verification, and ses
   assert.match(code, /deleted_at\s+IS\s+NULL/i, 'Must check deleted_at IS NULL')
   assert.match(code, /permanently_deleted\s*=\s*0/i, 'Must check permanently_deleted = 0')
   assert.match(code, /prepare\s*\(/i, 'Must use PDO prepare')
-  assert.match(code, /role\s+IN\s*\(\s*['"]owner['"]\s*,\s*['"]seller['"]\s*\)/i, 'Only owners and sellers may sign in')
+  assert.match(code, /role\s+IN\s*\(\s*['"]owner['"]\s*,\s*['"]seller['"](?:\s*,\s*['"]staff['"])?\s*\)/i, 'Only owners, sellers, and staff may sign in')
 })
 
 test('logout.php destroys session and returns success', () => {

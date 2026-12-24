@@ -42,6 +42,17 @@ function requireAdmin(): void {
     }
 }
 
+function requireStaffOrOwner(): array {
+    $user = currentSessionUser();
+    if ($user === null) {
+        jsonError('Authentication required', 401);
+    }
+    if (!in_array($user['role'] ?? '', ['owner', 'staff'], true)) {
+        jsonError('Staff or owner privileges required', 403);
+    }
+    return $user;
+}
+
 /** Return the current active user, refreshing role/email from the database. */
 function currentSessionUser(): ?array {
     if (!isset($_SESSION['user_id'])) {
@@ -60,7 +71,7 @@ function currentSessionUser(): ?array {
 
     try {
         $stmt = getDb()->prepare(
-            "SELECT u.id, u.name, u.email, u.role, sp.status AS seller_status FROM users u LEFT JOIN seller_profiles sp ON sp.user_id=u.id WHERE u.id = ? AND u.role IN ('owner','seller') AND u.deleted_at IS NULL AND u.permanently_deleted = 0"
+            "SELECT u.id, u.name, u.email, u.role, sp.status AS seller_status FROM users u LEFT JOIN seller_profiles sp ON sp.user_id=u.id WHERE u.id = ? AND u.role IN ('owner','seller','staff') AND u.deleted_at IS NULL AND u.permanently_deleted = 0"
         );
         $stmt->execute([$_SESSION['user_id']]);
         $user = $stmt->fetch();
