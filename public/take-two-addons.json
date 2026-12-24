@@ -1,0 +1,5 @@
+[
+  { "id": "rush-service", "name": "Rush Service", "price": 149 },
+  { "id": "double-wash", "name": "Double Wash", "price": 99 },
+  { "id": "leather-conditioner", "name": "Leather Conditioner", "price": 59 }
+]

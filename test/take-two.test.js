@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { services, bookingErrors, queueSummary, transitions, dateKey, workloadByDate } from '../src/take-two.js'
+import { services, addOns, findService, menuRate, productPrice, bookingErrors, queueSummary, transitions, dateKey, workloadByDate } from '../src/take-two.js'
 
 const now = new Date('2026-12-24T08:00:00Z')
 const valid = { serviceId: 'cleaning', customerName: 'Test Customer', email: 'test@example.com', phone: '09171234567', shoeDetails: 'White canvas shoes, surface dirt.', pairCount: 1, dropoffDate: '2026-12-26', notes: '' }
@@ -27,6 +27,20 @@ test('server validates guest inputs and keeps color and status contracts aligned
   assert.deepEqual(result.services,services.map(s=>s.id))
   assert.deepEqual(result.transitions,transitions)
   assert.ok(result.rejected >= 12)
+  assert.ok(result.menuRejected >= 11)
+  assert.equal(result.details.price,399)
+})
+test('client menu keeps exact listed rates and validates option and add-on membership', () => {
+  assert.deepEqual(services.flatMap(s=>s.options.map(o=>o.price)),[299,399,999,449,999,1599,2499,499,999])
+  assert.deepEqual(addOns.map(a=>a.price),[149,99,59])
+  assert.equal(findService('deep-cleaning').id,'cleaning')
+  assert.deepEqual(bookingErrors({...valid,serviceOptionId:'deep-clean',addOnIds:['rush-service']},now),{})
+  assert.ok(bookingErrors({...valid,serviceOptionId:'boost-sole'},now).serviceOptionId)
+  for(const ids of ['rush-service',['rush-service','rush-service'],['fake']]) assert.ok(bookingErrors({...valid,addOnIds:ids},now).addOnIds)
+  assert.equal(productPrice(null),'Ask for price')
+  assert.equal(productPrice(''),'Ask for price')
+  assert.match(productPrice(0),/0\.00/)
+  assert.match(menuRate(services[1].options[0]),/From.*449/)
 })
 test('service guidance labels rules honestly and chooses repair before cosmetic treatment', () => {
   const php = `require 'api/care/common.php'; $_ENV['GEMINI_API_KEY']=''; $_SERVER['REQUEST_METHOD']='POST'; $_SERVER['HTTP_X_REQUESTED_WITH']='KickCraft'; $GLOBALS['__JSON_BODY__']=['kind'=>'service','condition'=>'damage']; require 'api/care/advice.php';`
@@ -35,6 +49,12 @@ test('service guidance labels rules honestly and chooses repair before cosmetic 
   assert.equal(result.serviceId,'repair')
   assert.match(result.notice,/not configured/)
   assert.match(result.text,/inspect/)
+  for (const [condition,serviceId,option] of [['stains','cleaning','deep-clean'],['yellowing','sole-whitening','normal-sole']]) {
+    const response = JSON.parse(execFileSync(process.env.PHP_BIN || 'php',['-r',php.replace("'damage'",`'${condition}'`)],{encoding:'utf8'}))
+    assert.equal(response.serviceId,serviceId)
+    assert.equal(response.serviceOptionId,option)
+    assert.equal(response.source,'rules')
+  }
 })
 test('Take Two becomes entry point while legacy source and model stay available', () => {
   assert.match(readFileSync('src/main.js','utf8'), /TakeTwoApp.vue/)

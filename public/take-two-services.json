@@ -1,6 +1,19 @@
 [
-  { "id": "cleaning", "name": "Essential cleaning", "description": "Everyday dirt, refreshed uppers, and a cleaner sole.", "detail": "For regular upkeep and light surface dirt.", "icon": "clean" },
-  { "id": "deep-cleaning", "name": "Deep cleaning", "description": "A more thorough clean for well-worn favorites.", "detail": "For stubborn dirt, stains, and odor. Material assessment required.", "icon": "deep" },
-  { "id": "repair", "name": "Shoe repair", "description": "Give loose soles and damaged details a second chance.", "detail": "Bring your pair for inspection. Staff confirm repair feasibility and quote.", "icon": "repair" },
-  { "id": "recolor", "name": "Recolor & restoration", "description": "Restore a familiar color. Or try something new.", "detail": "Preview your palette in 3D, then confirm suitable materials with our team.", "icon": "recolor" }
+  { "id": "cleaning", "name": "Shoe cleaning", "description": "From everyday upkeep to a thorough refresh.", "detail": "Choose Standard, Deep, or Premium Clean. Staff assess your shoe material first.", "icon": "clean", "options": [
+    { "id": "standard-clean", "name": "Standard Clean", "price": 299, "startsAt": false },
+    { "id": "deep-clean", "name": "Deep Clean", "price": 399, "startsAt": false },
+    { "id": "premium-clean", "name": "Premium Clean", "price": 999, "startsAt": false }
+  ] },
+  { "id": "sole-whitening", "name": "Sole whitening", "description": "A brighter next chapter for your soles.", "detail": "Normal, icy, and gum soles require different treatments. Results depend on condition.", "icon": "deep", "options": [
+    { "id": "normal-sole", "name": "Normal Sole", "price": 449, "startsAt": true },
+    { "id": "icy-gum-sole", "name": "Icy Sole and Gum Sole", "price": 999, "startsAt": true }
+  ] },
+  { "id": "repair", "name": "Re-glue", "description": "Bring loose soles back together.", "detail": "Staff inspect damage and confirm repair feasibility. Menu lists 1–2 weeks for re-gluing.", "icon": "repair", "options": [
+    { "id": "full-outer-sole", "name": "Full Outer Sole", "price": 1599, "startsAt": true },
+    { "id": "multiple-sole", "name": "Multiple Sole", "price": 2499, "startsAt": true }
+  ] },
+  { "id": "recolor", "name": "Re-paint", "description": "Restore a familiar color. Or try something new.", "detail": "Preview colors on our 3D sample. Staff confirm suitable materials and areas on your own shoes.", "icon": "recolor", "options": [
+    { "id": "upper-mid", "name": "Upper and Mid", "price": 499, "startsAt": true },
+    { "id": "boost-sole", "name": "Boost Sole", "price": 999, "startsAt": true }
+  ] }
 ]

@@ -1,0 +1,13 @@
+[
+  { "key": "shoe-cleaner", "name": "Take Two Shoe Cleaner", "description": "Shoe-care product from Take Two. Ask staff about suitable materials and directions." },
+  { "key": "sole-sauce", "name": "Take Two Sole Sauce", "description": "Sole-care product from Take Two. Ask staff about suitability and directions." },
+  { "key": "premium-cleaner", "name": "Take Two Premium Cleaner", "description": "Shoe-care product from Take Two. Ask staff about suitable materials and directions." },
+  { "key": "foam-cleaner", "name": "Take Two Foam Cleaner", "description": "Foam shoe cleaner from Take Two. Ask staff about suitable materials and directions." },
+  { "key": "zane", "name": "Zane", "description": "Fragrance spray from the range shown by Take Two. Ask staff about scent, size, and use." },
+  { "key": "maceo", "name": "Maceo", "description": "Fragrance spray from the range shown by Take Two. Ask staff about scent, size, and use." },
+  { "key": "prish", "name": "Prish", "description": "Fragrance spray from the range shown by Take Two. Ask staff about scent, size, and use." },
+  { "key": "itsei", "name": "Itsei", "description": "Fragrance spray from the range shown by Take Two. Ask staff about scent, size, and use." },
+  { "key": "aavya", "name": "Aavya", "description": "Fragrance spray from the range shown by Take Two. Ask staff about scent, size, and use." },
+  { "key": "gianna", "name": "Gianna", "description": "Fragrance spray from the range shown by Take Two. Ask staff about scent, size, and use." },
+  { "key": "hanan", "name": "Hanan", "description": "Fragrance spray from the range shown by Take Two. Ask staff about scent, size, and use." }
+]

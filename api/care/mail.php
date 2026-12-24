@@ -18,7 +18,13 @@ function sendCareTicket(array $row): string {
         $mail->setFrom(configValue('SMTP_FROM'),'Take Two Shoe Care');
         $mail->addAddress($row['email'],$row['customer_name']);
         $mail->Subject = 'Take Two ticket '.$row['id'];
-        $service = array_values(array_filter(careServices(),fn($s)=>$s['id']===$row['service_id']))[0]['name'];
+        $service = $row['service_id']==='deep-cleaning' ? 'Deep cleaning' : (careService($row['service_id'])['name'] ?? $row['service_id']);
+        $details = empty($row['service_details']) ? null : json_decode($row['service_details'],true);
+        if ($details) {
+            $service .= "\nOption: ".$details['name'].' — '.($details['startsAt']?'From ':'').'PHP '.number_format($details['price'],2);
+            foreach ($details['addOns'] as $addon) $service .= "\nAdd-on: ".$addon['name'].' — PHP '.number_format($addon['price'],2);
+            $service .= "\nListed menu rates only; staff confirm applicability and final quote for your pairs.";
+        }
         $status = str_replace('_',' ',$row['status']);
         $mail->Body = "Hello {$row['customer_name']},\n\nYour Take Two ticket: {$row['id']}\nService: {$service}\nPairs: {$row['pair_count']}\nPreferred drop-off: {$row['dropoff_date']}\nStatus: {$status}\n\nBring your ticket when dropping off or claiming your shoes at Take Two, Dasmariñas, Cavite. Staff will confirm availability, final quote, and completion date after assessment.\n\nTrack using your ticket and this email address on the Take Two website.";
         $mail->send();

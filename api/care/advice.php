@@ -8,14 +8,15 @@ careRun(function(){
     $counts=$_SESSION['care_advice']??[];$counts=array_filter($counts,fn($t)=>$t>time()-3600);
     if(count($counts)>=10)jsonError('Guidance limit reached. Try again in an hour.',429);
     $counts[]=time();$_SESSION['care_advice']=$counts;
-    $service=null;
+    $service=null;$option=null;
     if($kind==='service'){
         $condition=careText($body,'condition',30,1);
-        $map=['surface'=>'cleaning','stains'=>'deep-cleaning','damage'=>'repair','faded'=>'recolor'];
+        $map=['surface'=>'cleaning','stains'=>'cleaning','yellowing'=>'sole-whitening','damage'=>'repair','faded'=>'recolor'];
         if(!isset($map[$condition]))throw new InvalidArgumentException('Choose a shoe condition.');
         $service=$map[$condition];
-        $context=['condition'=>$condition,'suggestedService'=>$service];
-        $text=['surface'=>'Essential cleaning is a starting point for surface dirt. Staff will check the material before treatment.','stains'=>'Deep cleaning may help with embedded dirt and odor. Stain removal depends on material and condition.','damage'=>'Book a repair assessment before cosmetic work. Staff need to inspect damage and confirm repair feasibility.','faded'=>'Explore recoloring for faded surfaces. Preview is a color reference; staff must confirm material suitability.'][$condition];
+        $option=['surface'=>'standard-clean','stains'=>'deep-clean','yellowing'=>'normal-sole','damage'=>'full-outer-sole','faded'=>'upper-mid'][$condition];
+        $context=['condition'=>$condition,'suggestedService'=>$service,'suggestedOption'=>$option];
+        $text=['surface'=>'Standard Clean is a starting point for surface dirt. Staff will check the material before treatment.','stains'=>'Deep Clean may help with embedded dirt and odor. Stain removal depends on material and condition.','yellowing'=>'Consider sole whitening. Staff must inspect the sole material and confirm whether Normal Sole or Icy Sole and Gum Sole treatment is appropriate. Results depend on condition.','damage'=>'Book a re-glue assessment before cosmetic work. Staff need to inspect damage and confirm repair feasibility and the appropriate repair option.','faded'=>'Explore re-painting for faded surfaces. Preview is a color reference; staff must confirm material suitability.'][$condition];
     }else{
         $rows=getDb()->query("SELECT dropoff_date,service_id,SUM(pair_count) AS pairs FROM service_bookings WHERE status NOT IN ('completed','cancelled') GROUP BY dropoff_date,service_id ORDER BY dropoff_date")->fetchAll();
         $context=['activePairsByDateAndService'=>$rows,'today'=>date('Y-m-d')];
@@ -38,5 +39,5 @@ careRun(function(){
             $text=mb_substr($answer,0,2400);$source='gemini';$notice='AI-generated guidance. Staff review required.';
         }catch(Throwable $e){$notice='Gemini unavailable. Showing rule-based guidance.';}
     }
-    jsonResponse(['source'=>$source,'notice'=>$notice,'text'=>$text,'serviceId'=>$service]);
+    jsonResponse(['source'=>$source,'notice'=>$notice,'text'=>$text,'serviceId'=>$service,'serviceOptionId'=>$option]);
 });

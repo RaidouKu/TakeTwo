@@ -1,5 +1,9 @@
 import services from '../public/take-two-services.json' with { type: 'json' }
-export { services }
+import addOns from '../public/take-two-addons.json' with { type: 'json' }
+export { services, addOns }
+export function findService(id) { return services.find(s => s.id === (id === 'deep-cleaning' ? 'cleaning' : id)) }
+export function menuRate(option) { return `${option.startsAt ? 'From ' : ''}${new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 }).format(option.price)}` }
+export function productPrice(price) { return price === null || price === '' || price === undefined ? 'Ask for price' : new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(price) }
 export const PROJECT_TITLE = 'Development of a Web-Based Integrated Management System with 3D Shoe Customization and AI-Driven DSS for Take Two in Dasmariñas, Cavite'
 export const statusLabels = { pending: 'Pending confirmation', confirmed: 'Drop-off confirmed', received: 'Shoes received', in_progress: 'In progress', ready: 'Ready for pickup', completed: 'Claimed', cancelled: 'Cancelled' }
 export const transitions = { pending: ['confirmed', 'cancelled'], confirmed: ['received', 'cancelled'], received: ['in_progress', 'cancelled'], in_progress: ['ready'], ready: ['completed'], completed: [], cancelled: [] }
@@ -8,7 +12,9 @@ export function dateKey(date = new Date()) {
 }
 export function bookingErrors(form, now = new Date()) {
   const errors = {}
-  if (!services.some(s => s.id === form.serviceId)) errors.serviceId = 'Choose a service.'
+  if (!findService(form.serviceId)) errors.serviceId = 'Choose a service.'
+  if (form.serviceOptionId !== undefined && !findService(form.serviceId)?.options.some(o => o.id === form.serviceOptionId)) errors.serviceOptionId = 'Choose an option from this service.'
+  if (form.addOnIds !== undefined && (!Array.isArray(form.addOnIds) || new Set(form.addOnIds).size !== form.addOnIds.length || form.addOnIds.some(id => !addOns.some(a => a.id === id)))) errors.addOnIds = 'Choose available add-ons only once.'
   if (!form.customerName?.trim() || form.customerName.trim().length < 2 || form.customerName.length > 120) errors.customerName = 'Enter your full name (2–120 characters).'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email || '') || form.email.length > 254) errors.email = 'Enter a valid email for your ticket.'
   if (!/^[+0-9()\s-]{7,30}$/.test(form.phone || '')) errors.phone = 'Enter a valid contact number.'

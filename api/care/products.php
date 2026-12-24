@@ -11,8 +11,9 @@ careRun(function(){
     requireMethod('POST');$body=getJsonBody();
     $name=careText($body,'name',120,2);$description=careText($body,'description',1000,2);
     $price=$body['price']??null;
-    if(!is_numeric($price) || (float)$price<0 || (float)$price>999999)throw new InvalidArgumentException('Enter a valid product price.');
-    $available=($body['available']??true)===true?1:0;
+    $price=careProductPrice($price);
+    if (isset($body['available']) && !is_bool($body['available'])) throw new InvalidArgumentException('Choose product availability.');
+    $available=($body['available']??false)===true?1:0;
     if(isset($body['id'])){
         $id=filter_var($body['id'],FILTER_VALIDATE_INT);if(!$id)throw new InvalidArgumentException('Invalid product.');
         $db->prepare('UPDATE take_two_products SET name=?,description=?,price=?,available=? WHERE id=?')->execute([$name,$description,$price,$available,$id]);

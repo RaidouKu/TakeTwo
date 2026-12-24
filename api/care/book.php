@@ -3,8 +3,12 @@ require_once __DIR__.'/common.php';
 require_once __DIR__.'/mail.php';
 requireMethod('POST');
 careRun(function() {
-    $data=validateCareBooking(getJsonBody());
-    $hash=hash('sha256',json_encode($data,JSON_UNESCAPED_UNICODE));
+    $body=getJsonBody();
+    $data=validateCareBooking($body);
+    $hashData=$data;
+    // Preserve retry keys from clients predating the menu fields. Rates are never part of this hash.
+    if (!array_key_exists('serviceOptionId',$body) && !array_key_exists('addOnIds',$body)) unset($hashData['serviceOptionId'],$hashData['addOnIds']);
+    $hash=hash('sha256',json_encode($hashData,JSON_UNESCAPED_UNICODE));
     $db=getDb();
     $find=$db->prepare('SELECT * FROM service_bookings WHERE request_id=?');
     $find->execute([$data['requestId']]);
@@ -18,7 +22,8 @@ careRun(function() {
     // Guest bookings are requests. Staff confirm capacity before accepting a slot.
     $id='TT-'.date('Y').'-'.strtoupper(bin2hex(random_bytes(6)));
     try {
-        $db->prepare('INSERT INTO service_bookings (id,request_id,request_hash,customer_name,email,phone,service_id,shoe_details,pair_count,dropoff_date,part_colors,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$id,$data['requestId'],$hash,$data['customerName'],$data['email'],$data['phone'],$data['serviceId'],$data['shoeDetails'],$data['pairCount'],$data['dropoffDate'],json_encode((object)$data['partColors']),$data['notes']]);
+        $details=careServiceDetails($data);
+        $db->prepare('INSERT INTO service_bookings (id,request_id,request_hash,customer_name,email,phone,service_id,shoe_details,pair_count,dropoff_date,part_colors,notes,service_details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$id,$data['requestId'],$hash,$data['customerName'],$data['email'],$data['phone'],$data['serviceId'],$data['shoeDetails'],$data['pairCount'],$data['dropoffDate'],json_encode((object)$data['partColors']),$data['notes'],$details===null?null:json_encode($details,JSON_UNESCAPED_UNICODE)]);
     } catch (PDOException $e) {
         if ($e->getCode()!=='23000') throw $e;
         $find->execute([$data['requestId']]);$row=$find->fetch();
