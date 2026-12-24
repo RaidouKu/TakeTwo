@@ -1,0 +1,27 @@
+node_modules/
+dist/
+tmp/
+.worktrees/
+.DS_Store
+*.log
+api/.env
+api/vendor/
+public/models/uploads/
+public/images/uploads/
+.superpowers/
+docs/superpowers/
+output/
+
+.local-tools/
+.scan-data/
+
+.env*.local
+
+# Local credentials, Python caches, and agent-generated artifacts
+**/__pycache__/
+*.py[cod]
+.codex-*/
+.env
+.env.*
+!.env.example
+api/*.env
